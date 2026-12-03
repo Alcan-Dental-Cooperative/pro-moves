@@ -123,6 +123,31 @@ export default function EvaluationReview() {
     init();
   }, [evalData, evalId]);
 
+  // Grow options: low-rated competencies, or — when fewer than 2 qualify —
+  // every competency on the evaluation so the learner can still choose.
+  const growUsesFallback = !!payload && payload.bottom_candidates.length < 2;
+  const growOptions = useMemo(() => {
+    if (!payload) return [];
+    if (payload.bottom_candidates.length >= 2) return payload.bottom_candidates;
+    const seen = new Set(payload.bottom_candidates.map(c => c.competency_id));
+    const extra = (payload.domain_breakdown ?? []).flatMap(d => d.items)
+      .filter(i => !seen.has(i.competency_id) && (seen.add(i.competency_id), true))
+      .map(i => ({
+        competency_id: i.competency_id,
+        competency_name: i.competency_name,
+        domain_name: i.domain_name,
+        observer_score: i.observer_score ?? 0,
+        self_score: i.self_score,
+        gap: i.gap,
+        observer_note: i.observer_note,
+        observer_glow: i.observer_glow,
+        observer_grow: i.observer_grow,
+        self_note: null,
+        tagline: i.tagline ?? null,
+      }));
+    return [...payload.bottom_candidates, ...extra];
+  }, [payload]);
+
   // Selected competency IDs for ProMoves — only the 2 improve competencies
   const selectedCompIds = useMemo(() => Array.from(improveIds), [improveIds]);
 
@@ -499,13 +524,15 @@ export default function EvaluationReview() {
           <div>
             <h1 className="text-2xl font-bold">Grow This Quarter</h1>
             <p className="text-sm text-muted-foreground mt-2">
-              These are some competencies that could really benefit from a little extra attention — even small improvements here can make a real difference.
+              {growUsesFallback
+                ? "You didn't have many low-rated areas this quarter — nice work! Browse all the competencies from your evaluation and pick where you'd like to grow."
+                : "These are some competencies that could really benefit from a little extra attention — even small improvements here can make a real difference."}
             </p>
             <p className="text-sm font-bold mt-2">Choose 2 that feel most important for you to focus on.</p>
           </div>
 
           <div className="space-y-3">
-            {payload.bottom_candidates.map(item => (
+            {growOptions.map(item => (
               <CompetencyCard
                 key={item.competency_id}
                 item={item}
@@ -533,7 +560,7 @@ export default function EvaluationReview() {
       {/* ─── Step 6: ProMoves ────────────────────────────── */}
       {step === 6 && (
         <Step5ProMoves
-          payload={payload}
+          growOptions={growOptions}
           improveIds={improveIds}
           proMovesByCompetency={proMovesByCompetency}
           selectedActionIds={selectedActionIds}
@@ -620,14 +647,14 @@ export default function EvaluationReview() {
 // ─── Step 5 Component ──────────────────────────────────────────────────
 
 function Step5ProMoves({
-  payload,
+  growOptions,
   improveIds,
   proMovesByCompetency,
   selectedActionIds,
   onToggle,
   onNext,
 }: {
-  payload: ReviewPayload;
+  growOptions: ReviewPayload['bottom_candidates'];
   improveIds: Set<number>;
   proMovesByCompetency: Map<number, any[]>;
   selectedActionIds: Set<number>;
@@ -635,7 +662,7 @@ function Step5ProMoves({
   onNext: () => void;
 }) {
   const getObserverNote = (compId: number): string | null => {
-    const item = payload.bottom_candidates.find(c => c.competency_id === compId);
+    const item = growOptions.find(c => c.competency_id === compId);
     return item?.observer_note?.trim() || null;
   };
 
