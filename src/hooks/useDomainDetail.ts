@@ -56,7 +56,7 @@ export function useDomainDetail(domainSlug: string) {
         .select('competency_id, name, tagline, friendly_description, role_id')
         .eq('domain_id', domainId)
         .in('role_id', roleIds)
-        .eq('status', 'Active')
+        .ilike('status', 'active')
         .order('competency_id');
 
       if (compError) throw compError;

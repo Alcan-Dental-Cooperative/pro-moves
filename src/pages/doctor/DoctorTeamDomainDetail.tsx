@@ -39,7 +39,7 @@ export default function DoctorTeamDomainDetail() {
         .select('competency_id, name, tagline, friendly_description')
         .eq('domain_id', domainId)
         .eq('role_id', role.roleId)
-        .eq('status', 'Active')
+        .ilike('status', 'active')
         .order('competency_id');
 
       const compIds = (competencies || []).map(c => c.competency_id);
